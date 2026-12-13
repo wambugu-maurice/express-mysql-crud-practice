@@ -8,14 +8,26 @@ app.use(express.json())
 app.post("/students",async(req,res)=>{
     try {
         const { name,email,course } = req.body;
-        if(!name?.trim() || !email?.trim() || !course?.trim()){
+         if (typeof name !== "string" || 
+            typeof email !== "string" ||
+            typeof course !== "string" ||
+            !name.trim() || !email.trim() || !course.trim()) 
+            {return res.status(400).json({
+                message: "All fields are required and must be non-empty strings" })}
+
+        const cleanName = name.trim();
+        const cleanEmail = email.trim();
+        const cleanCourse = course.trim()
+
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if(!emailPattern.test(cleanEmail)){
             return res.status(400).json({
-                message: "All fields are required"
+                message:"Invalid email"
             })
         }
 
         const[result] = await db.query("INSERT INTO students(name,email,course) VALUES (?,?,?)",
-                                [name,email,course])
+                                [cleanName,cleanEmail,cleanCourse])
         res.status(201).json({
             message: "student added",
             studentId: result.insertId
@@ -105,6 +117,9 @@ app.delete("/students/:id",async(req,res)=>{
         
     }
 })
+
+
+
 
 
 
