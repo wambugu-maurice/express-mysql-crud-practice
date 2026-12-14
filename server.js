@@ -5,35 +5,26 @@ const app = express()
 
 app.use(express.json())
 
-app.post("/students",async(req,res)=>{
+const validateStudentId = require("./middleware/validateStudentId")
+const validateStudentBody = require("./middleware/validateStudentBody")
+
+
+app.post("/students",validateStudentBody,async(req,res)=>{
     try {
-        const { name,email,course } = req.body;
-         if (typeof name !== "string" || 
-            typeof email !== "string" ||
-            typeof course !== "string" ||
-            !name.trim() || !email.trim() || !course.trim()) 
-            {return res.status(400).json({
-                message: "All fields are required and must be non-empty strings" })}
-
-        const cleanName = name.trim();
-        const cleanEmail = email.trim();
-        const cleanCourse = course.trim()
-
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if(!emailPattern.test(cleanEmail)){
-            return res.status(400).json({
-                message:"Invalid email"
-            })
-        }
+        const{name,email,course}=req.studentData;
 
         const[result] = await db.query("INSERT INTO students(name,email,course) VALUES (?,?,?)",
-                                [cleanName,cleanEmail,cleanCourse])
+                                [name,email,course])
         res.status(201).json({
             message: "student added",
             studentId: result.insertId
         })
     } catch (error) {
-        res.status(500).json({message: error.message})
+        if(error.code === "ER_DUP_ENTRY"){
+            return res.status(409).json({
+                message: "email already exists"
+            })}
+        res.status(500).json({message: "Internal server error"})
         
     }})
 
@@ -48,10 +39,9 @@ app.get("/students",async(req,res)=>{
     }
 })
 
-app.get("/students/:id",async(req,res)=>{
+app.get("/students/:id",validateStudentId,async(req,res)=>{
     try {
-        const {id} = req.params;
-        const [result] = await db.query("SELECT * FROM students WHERE id = ?",[id])
+        const [result] = await db.query("SELECT * FROM students WHERE id = ?",[req.studentId])
 
         if(result.length === 0){
            return res.status(404).json({
@@ -78,7 +68,7 @@ app.put("/students/:id",async(req,res)=>{
                 message : "student doesnt exist"
             })}
 
-            res.status(200).json({
+            res.status(201).json({
                 message: "student upadted",
                 studentId: result.insertId,
                 row: result.affectedRows
@@ -117,6 +107,7 @@ app.delete("/students/:id",async(req,res)=>{
         
     }
 })
+
 
 
 
